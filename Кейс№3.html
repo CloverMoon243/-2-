@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>SPA Блог — Однофайл</title>
+<style>
+  :root{
+    --bg:#0f1724; --card:#0b1220; --muted:#9aa7b2; --accent:#6ee7b7; --glass: rgba(255,255,255,0.03);
+    --glass2: rgba(255,255,255,0.02);
+    color-scheme: dark;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background: linear-gradient(180deg,#08101a,#07101a 30%, #07121a 100%);
+    color:#e6f0f2;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app {
+    display:grid;
+    grid-template-columns:300px 1fr 360px;
+    gap:20px;
+    padding:28px;
+    max-width:1400px;
+    margin:20px auto;
+  }
+
+  /* левая/правая панель */
+  .panel {
+    background: linear-gradient(180deg,var(--glass), var(--glass2));
+    border:1px solid rgba(255,255,255,0.04);
+    padding:18px;
+    border-radius:12px;
+    backdrop-filter: blur(6px) saturate(120%);
+    min-height:80vh;
+  }
+  header.top {
+    grid-column:1/-1;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:12px;
+    margin-bottom:6px;
+  }
+  .brand { display:flex; align-items:center; gap:12px;}
+  .logo {
+    width:46px;height:46px;border-radius:10px;
+    background:linear-gradient(135deg,#37b0a6,#60d7b2);
+    display:flex;align-items:center;justify-content:center;font-weight:700;color:#042023;
+    box-shadow:0 6px 20px rgba(8, 37, 40, 0.4);
+  }
+  h1{font-size:18px;margin:0}
+  .controls { display:flex; gap:8px; align-items:center;}
+  button.btn {
+    background:transparent;border:1px solid rgba(255,255,255,0.06); color:var(--accent); padding:8px 12px;border-radius:10px;
+    cursor:pointer;font-weight:600;
+  }
+  button.ghost { background:transparent; color:var(--muted); border:1px dashed rgba(255,255,255,0.03); }
+
+  /* создать публикацию */
+  .create-card { margin-bottom:12px; border-radius:12px; padding:12px; background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent); }
+  .create-row { display:flex; gap:8px; align-items:center; }
+  input, textarea, select {
+    width:100%; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.03); background:transparent; color:inherit;
+  }
+  textarea{ min-height:120px; resize:vertical; }
+  label.small{font-size:12px;color:var(--muted);display:block;margin-bottom:6px}
+
+  /* список каналов */
+  .feed { display:flex; flex-direction:column; gap:12px; }
+  .post {
+    background: linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01));
+    padding:14px; border-radius:12px; border:1px solid rgba(255,255,255,0.03);
+    transition: transform .12s ease, box-shadow .12s;
+  }
+  .post:hover { transform: translateY(-6px); box-shadow:0 10px 30px rgba(2,6,23,0.6); }
+  .post .meta { display:flex; gap:10px; align-items:center; margin-bottom:8px; }
+  .avatar {
+    width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#4dd0e1,#7ee3b9);display:flex;align-items:center;justify-content:center;color:#042023;font-weight:700;
+  }
+  .post h3 { margin:0 0 6px 0; font-size:16px; }
+  .tags { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .tag { font-size:12px; padding:6px 8px; background:rgba(255,255,255,0.02); border-radius:999px; color:var(--muted); cursor:pointer; border:1px solid rgba(255,255,255,0.02); }
+
+  .post .actions { margin-top:10px; display:flex; gap:8px; align-items:center; }
+  .muted { color:var(--muted); font-size:13px }
+
+  /* правая боковая панель */
+  .section-title { font-size:13px; color:var(--muted); margin-bottom:10px }
+  .users-list { display:flex; flex-direction:column; gap:8px; }
+  .user-row { display:flex; gap:8px; align-items:center; justify-content:space-between; padding:8px; border-radius:8px; background:rgba(255,255,255,0.01) }
+  .small { font-size:13px }
+
+  footer.note { grid-column:1/-1; text-align:center; color:var(--muted); margin-top:8px; font-size:13px; }
+
+  .flex { display:flex; gap:8px; align-items:center; }
+  .pill { padding:6px 10px;border-radius:999px;background:rgba(0,0,0,0.25);font-size:13px;color:var(--muted); border:1px solid rgba(255,255,255,0.02); }
+
+  .search { display:flex; gap:8px; margin-bottom:12px; }
+  .filters { display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+  .btn-primary { background:linear-gradient(90deg,#34d399,#06b6d4); color:#042023; border:none; padding:8px 12px;border-radius:10px; font-weight:700; cursor:pointer; }
+
+  /* модаль */
+  .modal {
+    position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:40;
+    background: linear-gradient(180deg, rgba(2,6,23,0.5), rgba(2,6,23,0.65));
+  }
+  .modal.show{ display:flex; }
+  .modal-card { width:420px; max-width:calc(100% - 40px); border-radius:12px; padding:18px; background:linear-gradient(180deg,#041020,#06111a); border:1px solid rgba(255,255,255,0.03); }
+  .row { margin-bottom:10px; }
+
+  .small-muted{color:var(--muted);font-size:12px}
+  .requests { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
+
+  /* отзыв */
+  @media (max-width:1100px){
+    .app { grid-template-columns:1fr; padding:12px;}
+    .panel { min-height:auto; }
+    header.top{flex-direction:column;align-items:start;gap:12px}
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <div class="logo">B</div>
+        <div>
+          <h1>Мой блог</h1>
+          <div class="small-muted">Красивый блог — локально в браузере</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div id="who" class="pill">Гость</div>
+        <button id="btn-login" class="btn">Вход / Регистрация</button>
+        <button id="btn-logout" class="btn ghost" style="display:none">Выйти</button>
+      </div>
+    </header>
+
+    <!-- левая панель -->
+    <aside class="panel">
+      <div class="section-title">Создать пост</div>
+      <div class="create-card">
+        <div class="row">
+          <label class="small">Заголовок</label>
+          <input id="post-title" placeholder="Заголовок" />
+        </div>
+        <div class="row">
+          <label class="small">Текст</label>
+          <textarea id="post-body" placeholder="Текст поста..."></textarea>
+        </div>
+        <div class="row">
+          <label class="small">Теги (через запятую)</label>
+          <input id="post-tags" placeholder="наука, js, путешествия" />
+        </div>
+        <div class="row">
+          <label class="small">Видимость</label>
+          <select id="post-visibility">
+            <option value="public">Публичный</option>
+            <option value="by_request">Только по запросу</option>
+          </select>
+        </div>
+        <div class="create-row" style="margin-top:8px">
+          <button id="btn-create" class="btn-primary">Опубликовать</button>
+          <button id="btn-clear" class="btn ghost">Очистить</button>
+        </div>
+      </div>
+
+      <div class="section-title">Фильтры</div>
+      <div class="filters">
+        <button class="pill" data-feed="all" id="feed-all">Публичные</button>
+        <button class="pill" data-feed="follow" id="feed-follow">Подписки</button>
+        <button class="pill" data-feed="mine" id="feed-mine">Мои</button>
+      </div>
+
+      <div class="section-title">Теги</div>
+      <div id="tags-area" class="tags"></div>
+
+      <div style="height:12px"></div>
+      <div class="section-title">Поиск по заголовку</div>
+      <div class="search"><input id="search" placeholder="Поиск..." /></div>
+
+      <div style="height:8px"></div>
+      <div class="section-title">Сортировка</div>
+      <select id="sortby" style="width:100%;margin-top:8px">
+        <option value="new">Сначала новые</option>
+        <option value="old">Сначала старые</option>
+      </select>
+    </aside>
+
+    <!-- основной канал -->
+    <main class="panel" id="main-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <div>
+          <div class="small-muted">Лента</div>
+          <h2 id="feed-title" style="margin:2px 0 0 0">Публичные посты</h2>
+        </div>
+        <div class="flex">
+          <div id="count-posts" class="small-muted">0 постов</div>
+        </div>
+      </div>
+
+      <div id="feed" class="feed"></div>
+    </main>
+
+    <!-- правая панель -->
+    <aside class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div class="section-title">Профиль</div>
+          <div id="profile-block">
+            <div class="user-row">
+              <div style="display:flex; gap:10px; align-items:center;">
+                <div class="avatar" id="profile-avatar">G</div>
+                <div>
+                  <div id="profile-name">Гость</div>
+                  <div class="small-muted" id="profile-email">Войдите, чтобы публиковать</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="height:14px"></div>
+
+      <div>
+        <div class="section-title">Пользователи</div>
+        <div id="users-list" class="users-list"></div>
+      </div>
+
+      <div style="height:14px"></div>
+
+      <div>
+        <div class="section-title">Запросы доступа к постам</div>
+        <div id="requests-area" class="requests small-muted">Нет запросов</div>
+      </div>
+
+      <div style="height:10px"></div>
+      <div class="section-title">Инструкция</div>
+      <div class="small-muted" style="font-size:13px">
+        - Регистрация/вход в модальном окне.<br>
+        - Публичные посты видимы всем, "по запросу" — нужно запросить доступ.<br>
+        - Подписывайтесь на пользователей в списке (кнопка рядом).<br>
+        - Комментарии доступны для тех, кто видит пост.
+      </div>
+    </aside>
+
+    <footer class="note"></footer>
+  </div>
+
+  <!-- модель -->
+  <div id="modal" class="modal" aria-hidden="true">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0">Вход / Регистрация</h3>
+        <button id="modal-close" class="btn ghost">Закрыть</button>
+      </div>
+      <div style="height:12px"></div>
+      <div class="row">
+        <label class="small">Имя</label>
+        <input id="m-name" placeholder="Имя пользователя" />
+      </div>
+      <div class="row">
+        <label class="small">Email (логин)</label>
+        <input id="m-email" placeholder="email@example.com" />
+      </div>
+      <div class="row">
+        <label class="small">Пароль</label>
+        <input id="m-pass" type="password" placeholder="пароль" />
+      </div>
+      <div style="display:flex; gap:8px; margin-top:8px; justify-content:flex-end;">
+        <button id="btn-register" class="btn-primary">Зарегистрироваться</button>
+        <button id="btn-signin" class="btn">Войти</button>
+      </div>
+      <div id="modal-msg" class="small-muted" style="margin-top:8px"></div>
+    </div>
+  </div>
+
+<script>
+/* ======= Простая клиентская логика  ======= */
+
+const STORAGE_KEY = 'blog_spa_v1';
+const DEFAULTS = {
+  users: [],
+  posts: [],
+  follows: [], // {follower, following}
+  requests: [] // {postId, from, to}
+};
+
+let state = loadState();
+let currentUser = null;
+
+/* --- помощник --- */
+function id(){ return 'id'+Math.random().toString(36).slice(2,10); }
+function now(){ return new Date().toISOString(); }
+
+function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function loadState(){
+  let raw = localStorage.getItem(STORAGE_KEY);
+  if(!raw){
+    // bootstrap demo user
+    const demo = JSON.parse(JSON.stringify(DEFAULTS));
+    demo.users.push({id:'u_admin', name:'admin', email:'admin', pass:'admin', avatarInitial:'A'});
+    demo.users.push({id:'u_moon', name:'moon', email:'moon', pass:'moon', avatarInitial:'M'});
+    demo.posts.push({
+      id:'p_demo1',
+      authorId:'u_admin',
+      title:'Приветственный пост',
+      body:'Это публичный демонстрационный пост. Попробуйте опубликовать свой!',
+      tags:['demo','welcome'],
+      visibility:'public',
+      allowed: [],
+      createdAt: now(), updatedAt: now(),
+      comments: []
+    });
+    saveStateTo(demo);
+    return demo;
+  }
+  try { return JSON.parse(raw); } catch(e){ return JSON.parse(JSON.stringify(DEFAULTS)); }
+}
+function saveStateTo(s){ localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); state = s; }
+
+/* --- UI refs --- */
+const who = document.getElementById('who');
+const btnLogin = document.getElementById('btn-login');
+const btnLogout = document.getElementById('btn-logout');
+const modal = document.getElementById('modal');
+const modalClose = document.getElementById('modal-close');
+const btnRegister = document.getElementById('btn-register');
+const btnSignin = document.getElementById('btn-signin');
+const mName = document.getElementById('m-name');
+const mEmail = document.getElementById('m-email');
+const mPass = document.getElementById('m-pass');
+const modalMsg = document.getElementById('modal-msg');
+
+const profileName = document.getElementById('profile-name');
+const profileEmail = document.getElementById('profile-email');
+const profileAvatar = document.getElementById('profile-avatar');
+const usersListEl = document.getElementById('users-list');
+const feedEl = document.getElementById('feed');
+const feedTitle = document.getElementById('feed-title');
+const tagsArea = document.getElementById('tags-area');
+const requestsArea = document.getElementById('requests-area');
+const countPosts = document.getElementById('count-posts');
+
+const postTitle = document.getElementById('post-title');
+const postBody = document.getElementById('post-body');
+const postTags = document.getElementById('post-tags');
+const postVis = document.getElementById('post-visibility');
+const btnCreate = document.getElementById('btn-create');
+const btnClear = document.getElementById('btn-clear');
+
+const feedAll = document.getElementById('feed-all');
+const feedFollow = document.getElementById('feed-follow');
+const feedMine = document.getElementById('feed-mine');
+const searchInput = document.getElementById('search');
+const sortby = document.getElementById('sortby');
+
+let activeFeed = 'all';
+let activeTag = null;
+
+/* --- авторизация --- */
+btnLogin.onclick = ()=> { modal.classList.add('show'); }
+modalClose.onclick = ()=> { modal.classList.remove('show'); modalMsg.textContent=''; }
+btnRegister.onclick = registerUser;
+btnSignin.onclick = signInUser;
+btnLogout.onclick = ()=>{ currentUser=null; render(); };
+
+function registerUser(){
+  const name = mName.value.trim();
+  const email = mEmail.value.trim();
+  const pass = mPass.value;
+  if(!name || !email || !pass){ modalMsg.textContent='Заполните все поля'; return; }
+  if(state.users.find(u=>u.email===email)){ modalMsg.textContent='Пользователь с таким email уже есть'; return; }
+  const u={ id:id(), name, email, pass, avatarInitial: name[0].toUpperCase() };
+  state.users.push(u); saveState();
+  modalMsg.textContent='Зарегистрирован. Выполните вход.';
+  clearModalFields();
+}
+
+function signInUser(){
+  const email = mEmail.value.trim();
+  const pass = mPass.value;
+  const u = state.users.find(u=>u.email===email && u.pass===pass);
+  if(!u){ modalMsg.textContent='Некорректные данные'; return; }
+  currentUser = u;
+  modal.classList.remove('show');
+  clearModalFields();
+  render();
+}
+
+function clearModalFields(){ mName.value=''; mEmail.value=''; mPass.value=''; }
+
+/* --- список пользователей и подписок --- */
+function toggleFollow(targetId){
+  if(!currentUser){ alert('Войдите, чтобы подписаться'); return; }
+  const rel = state.follows.find(f=>f.follower===currentUser.id && f.following===targetId);
+  if(rel){ state.follows = state.follows.filter(r=>r!==rel); }
+  else { state.follows.push({follower:currentUser.id, following:targetId}); }
+  saveState();
+  render();
+}
+
+/* --- создать публикацию --- */
+btnCreate.onclick = ()=>{
+  if(!currentUser){ alert('Войдите, чтобы публиковать'); return; }
+  const title = postTitle.value.trim();
+  const body = postBody.value.trim();
+  if(!title || !body){ alert('Заголовок и текст обязательны'); return; }
+  const tags = postTags.value.split(',').map(t=>t.trim()).filter(Boolean).slice(0,8);
+  const vis = postVis.value;
+  const p = {
+    id:id(), authorId:currentUser.id, title, body, tags, visibility:vis,
+    allowed: [], comments: [], createdAt: now(), updatedAt: now()
+  };
+  state.posts.unshift(p);
+  saveState();
+  postTitle.value=''; postBody.value=''; postTags.value=''; postVis.value='public';
+  activeFeed = 'mine'; render();
+};
+
+/* --- действия по публикации --- */
+function canViewPost(post, viewer){
+  if(post.visibility==='public') return true;
+  if(!viewer) return false;
+  if(post.authorId===viewer.id) return true;
+  if(post.visibility==='by_request' && post.allowed && post.allowed.includes(viewer.id)) return true;
+  return false;
+}
+function requestAccess(postId){
+  if(!currentUser){ alert('Войдите, чтобы отправить запрос'); return; }
+  const post = state.posts.find(p=>p.id===postId);
+  if(!post) return;
+  // check already requested
+  if(state.requests.find(r=>r.from===currentUser.id && r.postId===postId)){ alert('Вы уже отправляли запрос'); return; }
+  state.requests.push({postId, from: currentUser.id, to: post.authorId, at: now()});
+  saveState(); render();
+}
+function approveRequest(postId, fromId){
+  const post = state.posts.find(p=>p.id===postId);
+  if(!post) return;
+  post.allowed = post.allowed || [];
+  if(!post.allowed.includes(fromId)) post.allowed.push(fromId);
+  // remove request
+  state.requests = state.requests.filter(r=>!(r.postId===postId && r.from===fromId));
+  saveState(); render();
+}
+function declineRequest(postId, fromId){
+  state.requests = state.requests.filter(r=>!(r.postId===postId && r.from===fromId));
+  saveState(); render();
+}
+function deletePost(postId){
+  if(!currentUser) return;
+  const post = state.posts.find(p=>p.id===postId);
+  if(!post) return;
+  if(post.authorId !== currentUser.id){ alert('Только автор может удалить'); return; }
+  if(!confirm('Удалить пост?')) return;
+  state.posts = state.posts.filter(p=>p.id!==postId);
+  // remove related requests
+  state.requests = state.requests.filter(r=>r.postId!==postId);
+  saveState(); render();
+}
+function startEdit(postId){
+  const post = state.posts.find(p=>p.id===postId);
+  if(!post || !currentUser || post.authorId!==currentUser.id) return;
+  // populate left create area with post data, remove old post on save by replacing
+  postTitle.value = post.title;
+  postBody.value = post.body;
+  postTags.value = (post.tags||[]).join(', ');
+  postVis.value = post.visibility || 'public';
+  // remove original post (we'll create new one on publish)
+  state.posts = state.posts.filter(p=>p.id!==postId);
+  saveState();
+  activeFeed = 'mine'; render();
+}
+
+/* --- коментарии --- */
+function addComment(postId, text){
+  if(!currentUser){ alert('Войдите, чтобы комментировать'); return; }
+  const p = state.posts.find(x=>x.id===postId);
+  if(!p) return;
+  p.comments = p.comments || [];
+  p.comments.push({id:id(), authorId: currentUser.id, text: text.trim(), at: now()});
+  p.updatedAt = now();
+  saveState(); render();
+}
+
+/* --- вспомогательные визуализаторы пользовательского интерфейса --- */
+function renderUsers(){
+  usersListEl.innerHTML='';
+  state.users.forEach(u=>{
+    if(currentUser && u.id===currentUser.id) return;
+    const row = document.createElement('div'); row.className='user-row';
+    row.innerHTML = `
+      <div style="display:flex; gap:10px; align-items:center;">
+        <div class="avatar">${u.avatarInitial||u.name[0].toUpperCase()}</div>
+        <div>
+          <div style="font-weight:700">${u.name}</div>
+          <div class="small-muted">${u.email}</div>
+        </div>
+      </div>
+      <div>
+        <button class="btn" data-id="${u.id}">${isFollowing(u.id)?'Отписаться':'Подписаться'}</button>
+      </div>
+    `;
+    const btn = row.querySelector('button');
+    btn.onclick = ()=> toggleFollow(u.id);
+    usersListEl.appendChild(row);
+  });
+}
+function isFollowing(targetId){
+  if(!currentUser) return false;
+  return !!state.follows.find(f=>f.follower===currentUser.id && f.following===targetId);
+}
+function aggregateTags(){
+  const map = {};
+  state.posts.forEach(p=> (p.tags||[]).forEach(t=> map[t]= (map[t]||0)+1 ));
+  const arr = Object.keys(map).sort((a,b)=>map[b]-map[a]);
+  tagsArea.innerHTML='';
+  if(arr.length===0){ tagsArea.innerHTML='<div class="small-muted">Нет тегов</div>'; return; }
+  arr.forEach(t=>{
+    const el = document.createElement('div');
+    el.className='tag';
+    el.textContent = `${t} (${map[t]})`;
+    el.onclick = ()=> { activeTag = t; render(); };
+    tagsArea.appendChild(el);
+  });
+}
+
+function renderRequests(){
+  // show requests TO currentUser (author) grouped by post
+  if(!currentUser){ requestsArea.innerHTML='Войдите, чтобы просмотреть запросы'; return; }
+  const rs = state.requests.filter(r=>r.to===currentUser.id);
+  if(rs.length===0){ requestsArea.innerHTML='Нет запросов'; return; }
+  requestsArea.innerHTML='';
+  rs.forEach(r=>{
+    const post = state.posts.find(p=>p.id===r.postId);
+    const from = state.users.find(u=>u.id===r.from);
+    const row = document.createElement('div');
+    row.style.display='flex'; row.style.justifyContent='space-between'; row.style.alignItems='center';
+    row.style.background='rgba(255,255,255,0.01)'; row.style.padding='8px'; row.style.borderRadius='8px';
+    row.innerHTML = `<div><b>${from?from.name:r.from}</b> запросил доступ к "<span style="font-weight:700">${post?post.title:'пост'}</span>"</div>`;
+    const btns = document.createElement('div');
+    const a = document.createElement('button'); a.className='btn'; a.textContent='Одобрить';
+    a.onclick = ()=> approveRequest(r.postId, r.from);
+    const d = document.createElement('button'); d.className='btn ghost'; d.textContent='Отклонить';
+    d.onclick = ()=> declineRequest(r.postId, r.from);
+    btns.appendChild(a); btns.appendChild(d);
+    row.appendChild(btns);
+    requestsArea.appendChild(row);
+  });
+}
+
+/* --- рендеринг ленты --- */
+function renderFeed(){
+  // Build list of posts according to activeFeed, activeTag, search, sort
+  let posts = [...state.posts];
+  // filter by feed
+  if(activeFeed==='follow' && currentUser){
+    const followings = state.follows.filter(f=>f.follower===currentUser.id).map(f=>f.following);
+    posts = posts.filter(p=> followings.includes(p.authorId) || p.authorId===currentUser.id || p.visibility==='public' );
+  } else if(activeFeed==='mine' && currentUser){
+    posts = posts.filter(p=>p.authorId===currentUser.id);
+  } else if(activeFeed==='all'){
+    posts = posts.filter(p=> p.visibility==='public' || (currentUser && (p.authorId===currentUser.id || p.allowed && p.allowed.includes(currentUser.id))));
+  }
+
+  // tag filter
+  if(activeTag) posts = posts.filter(p=> (p.tags||[]).includes(activeTag));
+
+  // search
+  const q = searchInput.value.trim().toLowerCase();
+  if(q) posts = posts.filter(p=> p.title.toLowerCase().includes(q) || p.body.toLowerCase().includes(q));
+
+  // sort
+  if(sortby.value==='new') posts.sort((a,b)=> new Date(b.createdAt) - new Date(a.createdAt));
+  else posts.sort((a,b)=> new Date(a.createdAt) - new Date(b.createdAt));
+
+  // render
+  feedEl.innerHTML='';
+  countPosts.textContent = posts.length + ' постов';
+  posts.forEach(p=>{
+    const author = state.users.find(u=>u.id===p.authorId) || {name:'Unknown', avatarInitial:'?'};
+    const canView = canViewPost(p, currentUser);
+    const postEl = document.createElement('div'); postEl.className='post';
+    const tagsHtml = (p.tags||[]).map(t=>`<span class="tag" data-tag="${t}">${t}</span>`).join('');
+    const bodyPreview = canView ? `<div class="small-muted">${p.body.replace(/\n/g,'<br/>')}</div>` : `<div class="small-muted">Пост доступен только по запросу.</div>`;
+    postEl.innerHTML = `
+      <div class="meta">
+        <div class="avatar" style="width:46px;height:46px;border-radius:10px">${author.avatarInitial||author.name[0]}</div>
+        <div style="flex:1">
+          <div style="display:flex; align-items:center; justify-content:space-between">
+            <div>
+              <div style="font-weight:700">${p.title}</div>
+              <div class="muted">${author.name} • ${new Date(p.createdAt).toLocaleString()}</div>
+            </div>
+            <div class="muted">${p.visibility === 'public' ? 'Публичный' : 'По запросу'}</div>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:8px">${bodyPreview}</div>
+      <div class="tags">${tagsHtml}</div>
+      <div class="actions">
+        ${ canView ? `<button class="btn" data-cid="${p.id}" data-action="comment">Комментировать</button>` : `<button class="btn" data-cid="${p.id}" data-action="request">Запросить доступ</button>` }
+        ${ (currentUser && currentUser.id === p.authorId) ? `<button class="btn" data-cid="${p.id}" data-action="edit">Редактировать</button><button class="btn ghost" data-cid="${p.id}" data-action="delete">Удалить</button>` : '' }
+        <div style="flex:1"></div>
+        <div class="muted small">${(p.comments||[]).length} комментариев</div>
+      </div>
+      <div class="small-muted" style="margin-top:8px">Комментарии:</div>
+      <div class="comments" id="comments-${p.id}" style="margin-top:8px"></div>
+    `;
+    // events
+    postEl.querySelectorAll('.tag').forEach(t=> t.onclick = ()=> { activeTag = t.dataset.tag; render(); });
+    postEl.querySelectorAll('button').forEach(b=>{
+      const act = b.dataset.action;
+      const pid = b.dataset.cid;
+      if(act==='request') b.onclick = ()=> requestAccess(pid);
+      if(act==='comment') b.onclick = ()=> showCommentBox(pid);
+      if(act==='delete') b.onclick = ()=> deletePost(pid);
+      if(act==='edit') b.onclick = ()=> startEdit(pid);
+    });
+
+    feedEl.appendChild(postEl);
+
+    // render comments under post if canView
+    const commentsEl = document.getElementById('comments-'+p.id);
+    if(canView){
+      commentsEl.innerHTML = '';
+      (p.comments||[]).forEach(c=>{
+        const cu = state.users.find(u=>u.id===c.authorId) || {name:'?'};
+        const div = document.createElement('div');
+        div.style.padding='8px'; div.style.background='rgba(255,255,255,0.01)'; div.style.borderRadius='8px'; div.style.marginBottom='6px';
+        div.innerHTML = `<div style="font-weight:700">${cu.name} <span class="muted small" style="font-weight:400">• ${new Date(c.at).toLocaleString()}</span></div><div style="margin-top:6px">${escapeHtml(c.text)}</div>`;
+        commentsEl.appendChild(div);
+      });
+    } else {
+      commentsEl.innerHTML = '';
+    }
+  });
+
+}
+
+/* модальное встроенное поле комментария */
+function showCommentBox(postId){
+  const text = prompt('Ваш комментарий:');
+  if(text && text.trim()) addComment(postId, text);
+}
+
+/* утилиты */
+function escapeHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+/* основной рендер */
+function render(){
+  // who / profile
+  who.textContent = currentUser ? currentUser.name : 'Гость';
+  btnLogout.style.display = currentUser ? 'inline-block' : 'none';
+  profileName.textContent = currentUser ? currentUser.name : 'Гость';
+  profileEmail.textContent = currentUser ? currentUser.email : 'Войдите, чтобы публиковать';
+  profileAvatar.textContent = currentUser ? (currentUser.avatarInitial || currentUser.name[0].toUpperCase()) : 'G';
+
+  renderUsers();
+  aggregateTags();
+  renderRequests();
+
+  // feed title
+  if(activeFeed==='all') feedTitle.textContent = activeTag ? `Тег: ${activeTag}` : 'Публичные посты';
+  else if(activeFeed==='follow') feedTitle.textContent = 'Посты подписок';
+  else if(activeFeed==='mine') feedTitle.textContent = 'Мои посты';
+
+  renderFeed();
+}
+
+/* инициализировать события */
+feedAll.onclick = ()=> { activeFeed='all'; render(); }
+feedFollow.onclick = ()=> { activeFeed='follow'; render(); }
+feedMine.onclick = ()=> { activeFeed='mine'; render(); }
+searchInput.oninput = ()=> render();
+sortby.onchange = ()=> render();
+btnClear.onclick = ()=> { postTitle.value=''; postBody.value=''; postTags.value=''; postVis.value='public'; }
+
+/* первоначальный рендеринг */
+render();
+
+</script>
+</body>
+</html>

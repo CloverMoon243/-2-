@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Книжный магазин — демо</title>
+<style>
+  :root{
+    --bg:#f5f7fb; --card:#fff; --accent:#5b6cff; --muted:#6b7280; --shadow:0 10px 30px rgba(11,15,30,0.06);
+    --radius:12px; --maxw:1100px;
+  }
+  *{box-sizing:border-box}
+  body{font-family:Inter,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);margin:0;color:#0b1220}
+  .container{max-width:var(--maxw);margin:18px auto;padding:0 16px}
+  header{background:linear-gradient(180deg,#fff,#f7f8fb);padding:14px 0;border-bottom:1px solid rgba(11,17,32,0.04)}
+  .header-inner{display:flex;justify-content:space-between;align-items:center;max-width:var(--maxw);margin:0 auto;padding:0 16px}
+  .brand{display:flex;gap:12px;align-items:center}
+  .logo{width:48px;height:48px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#7be3ff);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:20px;box-shadow:var(--shadow)}
+  h1{margin:0;font-size:18px}
+  .tag{color:var(--muted);font-size:13px}
+  .controls{display:flex;gap:10px;align-items:center;margin:18px 0;flex-wrap:wrap;justify-content:space-between}
+  .controls-left{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  input[type="text"], select, input[type="number"]{padding:10px 12px;border-radius:10px;border:1px solid rgba(11,17,32,0.08);background:#fff;min-width:160px}
+  button, .btn{padding:9px 12px;border-radius:10px;border:none;background:var(--accent);color:#fff;cursor:pointer;font-weight:600}
+  .btn.ghost{background:transparent;color:var(--accent);border:1px solid rgba(91,108,255,0.12)}
+  .btn.secondary{background:#6b7280}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px;margin-top:12px}
+  .card{background:var(--card);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow);border:1px solid rgba(11,17,32,0.04);display:flex;flex-direction:column;justify-content:space-between}
+  .title{font-weight:700;font-size:16px;margin:0}
+  .meta{color:var(--muted);font-size:13px;margin-top:6px}
+  .desc{margin:10px 0;color:#253042;font-size:14px}
+  .price{font-weight:800;color:var(--accent);font-size:15px}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .btn-small{padding:8px 10px;border-radius:8px;border:none;cursor:pointer;font-weight:600}
+  .buy{background:linear-gradient(90deg,var(--accent),#2dd4bf);color:#fff}
+  .rent{background:linear-gradient(90deg,var(--accent),#2dd4bf);color:#fff}
+  .ghost{background:linear-gradient(90deg,var(--accent),#2dd4bf);color:#fff}
+  .admin-panel{padding:14px;border-radius:12px;background:#fff;box-shadow:var(--shadow);border:1px solid rgba(11,17,32,0.04)}
+  .admin-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .small-muted{color:var(--muted);font-size:13px}
+  /* общий модуль */
+  .modal-backdrop{position:fixed;inset:0;background:rgba(7,12,20,0.45);display:none;align-items:center;justify-content:center;z-index:90}
+  .modal-backdrop.show{display:flex}
+  .modal-card{width:92%;max-width:720px;background:var(--card);border-radius:12px;padding:16px;position:relative;box-shadow:0 20px 60px rgba(7,12,20,0.5)}
+  .modal-close{position:absolute;right:12px;top:8px;border:none;background:transparent;font-size:18px;cursor:pointer}
+
+  #journalList { max-height:60vh; overflow:auto; margin-top:10px; }
+  .journal-item{padding:10px;border-radius:8px;background:#fbfbff;margin-bottom:8px}
+  /* отзывы */
+  @media (max-width:720px){ .controls{flex-direction:column;align-items:stretch} .header-inner{flex-direction:column;align-items:flex-start;gap:12px} }
+</style>
+</head>
+<body>
+  <header>
+    <div class="header-inner container">
+      <div class="brand">
+        <div class="logo">BS</div>
+        <div>
+          <h1>Book Shop </h1>
+          <div class="tag">25 книг · категории · аренда/покупка · </div>
+        </div>
+      </div>
+      <div>
+        <button id="adminToggle" class="btn">Войти как админ</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="controls">
+      <div class="controls-left">
+        <input id="search" type="text" placeholder="Поиск: название или автор" />
+        <select id="categoryFilter"><option value="">Все категории</option></select>
+        <select id="sortBy">
+          <option value="">Сортировать</option>
+          <option value="title">Название</option>
+          <option value="author">Автор</option>
+          <option value="year">Год</option>
+          <option value="category">Категория</option>
+        </select>
+        <button id="clearBtn" class="btn ghost">Сброс</button>
+      </div>
+
+      <div>
+        <button id="viewOrdersBtn" class="btn secondary">Журнал аренды/покупок</button>
+      </div>
+    </div>
+
+    <section id="mainGrid" class="grid"></section>
+
+    <div id="adminArea" style="margin-top:18px;display:none">
+      <div class="admin-panel">
+        <h3>Панель администратора</h3>
+        <div class="admin-row">
+          <input id="a_title" placeholder="Название" />
+          <input id="a_author" placeholder="Автор" />
+          <input id="a_year" placeholder="Год" type="number" />
+          <input id="a_category" placeholder="Категория" />
+          <input id="a_price" placeholder="Цена (₸)" type="number" />
+          <button id="a_add" class="btn">Добавить</button>
+        </div>
+
+        <div>
+          <strong>Список книг</strong>
+          <div id="adminList" style="margin-top:10px"></div>
+        </div>
+
+        <div style="margin-top:12px">
+          <strong>Лог напоминаний</strong>
+          <div id="reminderLog" style="margin-top:8px"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Режим ведения журнала -->
+  <div id="journalModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card">
+      <button id="journalClose" class="modal-close" title="Закрыть">✕</button>
+      <h3>Журнал аренды / покупок</h3>
+      <div id="journalList"></div>
+    </div>
+  </div>
+
+  <!--  модальное окно для получения подробностей/подтверждения -->
+  <div id="smallModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card">
+      <button id="smallModalClose" class="modal-close" title="Закрыть">✕</button>
+      <div id="smallModalContent"></div>
+    </div>
+  </div>
+
+  <footer class="container">
+    <div class="small-muted">
+  </footer>
+
+<script>
+(() => {
+  // ключи хранения
+  const K_BOOKS = 'mb_books_v_final';
+  const K_ORDERS = 'mb_orders_v_final';
+  const K_REMS = 'mb_rems_v_final';
+
+  const RENT = { '2w':14, '1m':30, '3m':90 };
+
+  // идентификатор помощника
+  function id(p='id'){ return p + '_' + Math.random().toString(36).slice(2,9); }
+  function load(k, d){ try{ const s=localStorage.getItem(k); return s?JSON.parse(s):d }catch(e){ return d } }
+  function save(k,v){ localStorage.setItem(k, JSON.stringify(v)); }
+
+  // Книги
+  const DEFAULT_BOOKS = [
+    { id:id('b'), title:"Война и мир", author:"Лев Толстой", year:1869, category:"Роман", price:1500, desc:"Эпопея о войне 1812 года и судьбах русского общества.", available:true, rentEnd:null },
+    { id:id('b'), title:"Преступление и наказание", author:"Фёдор Достоевский", year:1866, category:"Роман", price:2000, desc:"Психологический роман о преступлении и совести.", available:true, rentEnd:null },
+    { id:id('b'), title:"Мастер и Маргарита", author:"Михаил Булгаков", year:1967, category:"Фантастика", price:2500, desc:"Мистика, роман и сатира о Москве 30-х.", available:true, rentEnd:null },
+    { id:id('b'), title:"Анна Каренина", author:"Лев Толстой", year:1877, category:"Роман", price:3000, desc:"Трагическая история любви и общества.", available:true, rentEnd:null },
+    { id:id('b'), title:"Отцы и дети", author:"Иван Тургенев", year:1862, category:"Роман", price:3500, desc:"Конфликт поколений и новых идей.", available:true, rentEnd:null },
+    { id:id('b'), title:"Чайка", author:"Антон Чехов", year:1896, category:"Драма", price:4000, desc:"Пьеса о надеждах и разочарованиях творческих людей.", available:true, rentEnd:null },
+    { id:id('b'), title:"Двенадцать стульев", author:"Ильф и Петров", year:1928, category:"Юмор", price:4500, desc:"Сатирическое приключение Остапа Бендера.", available:true, rentEnd:null },
+    { id:id('b'), title:"Тихий Дон", author:"Михаил Шолохов", year:1940, category:"Роман", price:1500, desc:"Сага о семье и истории казаков.", available:true, rentEnd:null },
+    { id:id('b'), title:"Белая гвардия", author:"Михаил Булгаков", year:1925, category:"Роман", price:2000, desc:"О драме семьи Турбиных во время революции.", available:true, rentEnd:null },
+    { id:id('b'), title:"Обломов", author:"Иван Гончаров", year:1859, category:"Роман", price:2500, desc:"О жизни мечтательного дворянина.", available:true, rentEnd:null },
+    { id:id('b'), title:"Повесть о настоящем человеке", author:"Борис Полевой", year:1946, category:"Военная проза", price:3000, desc:"О доблести советского летчика.", available:true, rentEnd:null },
+    { id:id('b'), title:"Собачье сердце", author:"Михаил Булгаков", year:1925, category:"Сатира", price:3500, desc:"Сатирическая повесть о научном эксперименте.", available:true, rentEnd:null },
+    { id:id('b'), title:"Доктор Живаго", author:"Борис Пастернак", year:1957, category:"Роман", price:4000, desc:"О жизни и любви врача в годы революции.", available:true, rentEnd:null },
+    { id:id('b'), title:"Евгений Онегин", author:"Александр Пушкин", year:1833, category:"Поэзия", price:4500, desc:"Роман в стихах о любви и судьбе.", available:true, rentEnd:null },
+    { id:id('b'), title:"Лолита", author:"Владимир Набоков", year:1955, category:"Роман", price:1500, desc:"Сложный и спорный роман о человеческих страстях.", available:true, rentEnd:null },
+    { id:id('b'), title:"Зулейха открывает глаза", author:"Гузель Яхина", year:2015, category:"Исторический роман", price:2000, desc:"История женщины в советские времена.", available:true, rentEnd:null },
+    { id:id('b'), title:"Пикник на обочине", author:"Аркадий и Борис Стругацкие", year:1972, category:"Фантастика", price:2500, desc:"Загадочная Зона и её артефакты.", available:true, rentEnd:null },
+    { id:id('b'), title:"Чапаев и Пустота", author:"Виктор Пелевин", year:1996, category:"Постмодернизм", price:3000, desc:"Сюрреализм и философия.", available:true, rentEnd:null },
+    { id:id('b'), title:"Герой нашего времени", author:"Михаил Лермонтов", year:1840, category:"Роман", price:3500, desc:"Печорин — образ 'лишнего человека'.", available:true, rentEnd:null },
+    { id:id('b'), title:"Жизнь и судьба", author:"Василий Гроссман", year:1960, category:"Военная проза", price:4000, desc:"Эпопея о войне и судьбах людей.", available:true, rentEnd:null },
+    { id:id('b'), title:"Мы", author:"Евгений Замятин", year:1920, category:"Антиутопия", price:4500, desc:"Антиутопия о тоталитарном государстве.", available:true, rentEnd:null },
+    { id:id('b'), title:"Три товарища", author:"Эрих Мария Ремарк", year:1936, category:"Роман", price:1500, desc:"Дружба и любовь на фоне послевоенной Европы.", available:true, rentEnd:null },
+    { id:id('b'), title:"Алхимик", author:"Пауло Коэльо", year:1988, category:"Проза", price:2000, desc:"Притча о поиске своего пути.", available:true, rentEnd:null },
+    { id:id('b'), title:"451° по Фаренгейту", author:"Рэй Брэдбери", year:1953, category:"Фантастика", price:2500, desc:"Мир, где книги сжигают.", available:true, rentEnd:null },
+    { id:id('b'), title:"Овод", author:"Этель Войнич", year:1897, category:"Роман", price:3000, desc:"Революция и личная борьба.", available:true, rentEnd:null }
+  ];
+
+  // состояние загрузки
+  let books = load(K_BOOKS, DEFAULT_BOOKS).map(b => ({ ...b, id: b.id||id('b'), rentEnd: b.rentEnd || null }));
+  save(K_BOOKS, books);
+  let orders = load(K_ORDERS, []);
+  let rems = load(K_REMS, []);
+
+  // DOM refs
+  const mainGrid = document.getElementById('mainGrid');
+  const searchInput = document.getElementById('search');
+  const categoryFilter = document.getElementById('categoryFilter');
+  const sortBy = document.getElementById('sortBy');
+  const clearBtn = document.getElementById('clearBtn');
+  const adminToggle = document.getElementById('adminToggle');
+  const adminArea = document.getElementById('adminArea');
+  const adminList = document.getElementById('adminList');
+  const a_title = document.getElementById('a_title');
+  const a_author = document.getElementById('a_author');
+  const a_year = document.getElementById('a_year');
+  const a_category = document.getElementById('a_category');
+  const a_price = document.getElementById('a_price');
+  const a_add = document.getElementById('a_add');
+  const reminderLog = document.getElementById('reminderLog');
+
+  const journalModal = document.getElementById('journalModal');
+  const journalList = document.getElementById('journalList');
+  const journalClose = document.getElementById('journalClose');
+  const viewOrdersBtn = document.getElementById('viewOrdersBtn');
+
+  const smallModal = document.getElementById('smallModal');
+  const smallModalClose = document.getElementById('smallModalClose');
+  const smallModalContent = document.getElementById('smallModalContent');
+
+  journalClose.addEventListener('click', closeJournal);
+  journalModal.addEventListener('click', (e)=>{ if(e.target===journalModal) closeJournal(); });
+  smallModalClose.addEventListener('click', closeSmallModal);
+  smallModal.addEventListener('click', (e)=>{ if(e.target===smallModal) closeSmallModal(); });
+
+  // помошник
+  function escapeHtml(s=''){ return String(s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'); }
+  function commit(){ save(K_BOOKS, books); save(K_ORDERS, orders); save(K_REMS, rems); }
+  function populateCategories(){ const cats = Array.from(new Set(books.map(b=>b.category).filter(Boolean))).sort(); categoryFilter.innerHTML = '<option value="">Все категории</option>' + cats.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''); }
+
+  // Рендер основной сетки
+  function render(){
+    const q = (searchInput.value||'').toLowerCase().trim();
+    const cat = categoryFilter.value;
+    let list = books.filter(b=>{
+      if(cat && b.category !== cat) return false;
+      if(!q) return true;
+      return (b.title + ' ' + b.author + ' ' + (b.desc||'')).toLowerCase().includes(q);
+    });
+    if(sortBy.value){
+      const key = sortBy.value;
+      list.sort((a,b)=> (''+(a[key]||'')).localeCompare(''+(b[key]||'')));
+    }
+    mainGrid.innerHTML = list.map(b => bookCardHtml(b)).join('');
+    attachCardEvents();
+    populateCategories();
+    renderAdminList();
+    renderReminders();
+    commit();
+  }
+
+  function bookCardHtml(b){
+    const rentInfo = b.rentEnd ? `<div class="small-muted">Аренда до: ${new Date(b.rentEnd).toLocaleDateString()}</div>` : '';
+    const avail = b.available ? '' : `<div style="color:#c53030;font-weight:700">Нет в наличии</div>`;
+    return `
+      <div class="card" data-id="${b.id}">
+        <div>
+          <div class="title">${escapeHtml(b.title)}</div>
+          <div class="meta">${escapeHtml(b.author)} • ${escapeHtml(String(b.year||''))}</div>
+          <div class="desc">${escapeHtml(b.desc||'')}</div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="price">${(Number(b.price)||0).toLocaleString('ru-RU')} ₸</div>
+            <div style="font-size:13px;color:var(--muted)">${escapeHtml(b.category)}</div>
+          </div>
+          ${avail}
+          ${rentInfo}
+          <div class="actions" style="margin-top:10px">
+            <button class="btn-small buy" data-buy="${b.id}" ${b.available? '':'disabled'}>Купить</button>
+            <button class="btn-small rent" data-rent="${b.id}" ${b.available? '':'disabled'}>Арендовать</button>
+            <button class="btn-small ghost" data-view="${b.id}">Подробнее</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function attachCardEvents(){
+    document.querySelectorAll('[data-buy]').forEach(btn=> btn.onclick = (e)=> handleBuy(e.currentTarget.dataset.buy));
+    document.querySelectorAll('[data-rent]').forEach(btn=> btn.onclick = (e)=> openRentModal(e.currentTarget.dataset.rent));
+    document.querySelectorAll('[data-view]').forEach(btn=> btn.onclick = (e)=> openDetails(e.currentTarget.dataset.view));
+  }
+
+  // Купить
+  function handleBuy(bookId){
+    const b = books.find(x=>x.id===bookId); if(!b) return alert('Книга не найдена');
+    if(!b.available) return alert('Книга недоступна');
+    const ok = confirm(`Купить "${b.title}" за ${(Number(b.price)).toLocaleString('ru-RU')} ₸ ?`);
+    if(!ok) return;
+    const email = prompt('Email (опционально):') || '';
+    const order = { id:id('o'), bookId:b.id, type:'purchase', start:new Date().toISOString(), end:null, duration:null, userEmail:email, price:b.price, status:'completed' };
+    orders.push(order); save(K_ORDERS, orders);
+    alert('Покупка оформлена. Спасибо!');
+    render();
+  }
+
+  // Аренда
+  function openRentModal(bookId){
+    const b = books.find(x=>x.id===bookId); if(!b) return;
+    if(!b.available) return alert('Книга недоступна');
+    showSmallModal(`
+      <h3>Аренда — ${escapeHtml(b.title)}</h3>
+      <p class="small-muted">Выберите срок аренды:</p>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button class="btn" data-period="2w">2 недели</button>
+        <button class="btn" data-period="1m">1 месяц</button>
+        <button class="btn" data-period="3m">3 месяца</button>
+      </div>
+      <div style="margin-top:12px">
+        <input id="rentEmail" placeholder="Email для напоминаний (опционально)" style="width:100%;padding:10px;border-radius:8px;border:1px solid #eee" />
+      </div>
+    `);
+    document.querySelectorAll('[data-period]').forEach(btn => btn.onclick = () => {
+      const p = btn.dataset.period; const days = RENT[p];
+      const now = new Date(); const end = new Date(now); end.setDate(now.getDate()+days);
+      const email = document.getElementById('rentEmail').value || '';
+      const order = { id:id('o'), bookId:b.id, type:'rent', start: now.toISOString(), end: end.toISOString(), duration:p, userEmail: email, price: b.price, status:'active' };
+      orders.push(order); save(K_ORDERS, orders);
+      b.rentEnd = end.toISOString();
+      save(K_BOOKS, books);
+      addReminder(order,'created');
+      closeSmallModal();
+      alert(`Аренда оформлена до ${end.toLocaleDateString()}`);
+      render();
+    });
+  }
+
+  // Детали
+  function openDetails(bookId){
+    const b = books.find(x=>x.id===bookId); if(!b) return;
+    showSmallModal(`
+      <h3>${escapeHtml(b.title)}</h3>
+      <p class="small-muted">${escapeHtml(b.author)} • ${escapeHtml(String(b.year||''))} • ${escapeHtml(b.category)}</p>
+      <p>${escapeHtml(b.desc||'—')}</p>
+      <p class="small-muted">Цена: ${(Number(b.price)).toLocaleString('ru-RU')} ₸</p>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button class="btn buy" id="detBuy" ${b.available? '':'disabled'}>Купить</button>
+        <button class="btn" id="detRent" ${b.available? '':'disabled'}>Арендовать</button>
+      </div>
+    `);
+    document.getElementById('detBuy').onclick = ()=> { closeSmallModal(); handleBuy(bookId); };
+    document.getElementById('detRent').onclick = ()=> { closeSmallModal(); openRentModal(bookId); };
+  }
+
+  // небольшой модальный контроль
+  function showSmallModal(html){ smallModalContent.innerHTML = html; smallModal.classList.add('show'); smallModal.classList.add('visible'); smallModal.style.display='flex'; }
+  function closeSmallModal(){ smallModal.classList.remove('visible'); smallModal.style.display='none'; smallModalContent.innerHTML=''; }
+
+  // журнал открыть/закрыть
+  function openJournal(){
+    renderJournal();
+    journalModal.classList.add('show');
+    journalModal.style.display='flex';
+  }
+  function closeJournal(){
+    journalModal.classList.remove('show');
+    journalModal.style.display='none';
+  }
+
+  viewOrdersBtn.addEventListener('click', openJournal);
+
+  function renderJournal(){
+    if(!orders.length){ journalList.innerHTML = '<div class="small-muted">Заказов нет.</div>'; return; }
+    journalList.innerHTML = orders.slice().reverse().map(o=>{
+      const b = books.find(x=>x.id===o.bookId) || { title:'—' };
+      return `<div class="journal-item">
+        <div><b>${escapeHtml(b.title)}</b> — ${escapeHtml(o.type)} • ${escapeHtml(o.status)}</div>
+        <div class="small-muted">Email: ${escapeHtml(o.userEmail||'—')} ${o.end? ' • до '+ new Date(o.end).toLocaleDateString():''}</div>
+      </div>`;
+    }).join('');
+  }
+
+  //журнал напоминаний
+  function addReminder(order, type){
+    const b = books.find(x=>x.id===order.bookId) || { title:'—' };
+    const daysLeft = order.end ? Math.ceil((new Date(order.end) - new Date())/(1000*60*60*24)) : null;
+    const msg = order.end ? `Аренда "${b.title}" заканчивается ${new Date(order.end).toLocaleDateString()} (через ${daysLeft} дн.)` : `Заказ ${order.id}`;
+    rems.push({ id:id('r'), orderId: order.id, type:String(type), date: new Date().toISOString(), message: msg });
+    save(K_REMS, rems);
+    renderReminders();
+  }
+
+  function renderReminders(){
+    reminderLog.innerHTML = rems.slice().reverse().map(r => `<div style="padding:8px;background:#fff;margin-bottom:6px;border-radius:8px">${escapeHtml(r.message)}<div class="small-muted" style="margin-top:6px">${new Date(r.date).toLocaleString()}</div></div>`).join('') || '<div class="small-muted">Лог пуст.</div>';
+  }
+
+  // проверка на наличие напоминаний/просроченных
+  function periodicCheck(){
+    const now = new Date(); let changed=false;
+    orders.forEach(o=>{
+      if(o.type!=='rent' || o.status!=='active' || !o.end) return;
+      const daysLeft = Math.ceil((new Date(o.end) - now)/(1000*60*60*24));
+      if(daysLeft <= 3 && daysLeft >= 0){
+        const today = new Date().toDateString();
+        const exists = rems.some(r=> r.orderId===o.id && r.type===String(daysLeft) && new Date(r.date).toDateString()===today);
+        if(!exists) addReminder(o, daysLeft);
+      }
+      if(new Date(o.end) < now){
+        o.status = 'completed';
+        const b = books.find(x=>x.id===o.bookId); if(b) b.rentEnd = null;
+        changed = true;
+      }
+    });
+    if(changed) save(K_ORDERS, orders), save(K_BOOKS, books);
+    save(K_REMS, rems);
+    renderReminders();
+    renderJournal();
+    render();
+  }
+  setInterval(periodicCheck, 30000);
+  periodicCheck();
+
+  // admin
+  let adminMode = false;
+  adminToggle.addEventListener('click', () => {
+    adminMode = !adminMode;
+    adminArea.style.display = adminMode ? 'block' : 'none';
+    adminToggle.textContent = adminMode ? 'Выйти из админа' : 'Войти как админ';
+    render();
+  });
+
+  a_add.addEventListener('click', () => {
+    const title = (a_title.value||'').trim(); const author = (a_author.value||'').trim();
+    const year = parseInt(a_year.value) || null; const category = (a_category.value||'').trim() || 'Без категории';
+    let price = Math.round(Number(a_price.value) || 1500);
+    if(price < 1500) price = 1500; if(price > 4500) price = 4500; price = Math.round(price/10)*10;
+    if(!title || !author) return alert('Укажите название и автора');
+    const nb = { id:id('b'), title, author, year, category, price, desc:'', available:true, rentEnd:null };
+    books.unshift(nb); save(K_BOOKS, books);
+    a_title.value=a_author.value=a_year.value=a_category.value=a_price.value='';
+    render();
+  });
+
+  function renderAdminList(){
+    adminList.innerHTML = books.map(b => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;margin-bottom:6px;background:#fbfbff">
+        <div>
+          <div style="font-weight:700">${escapeHtml(b.title)}</div>
+          <div class="small-muted">${escapeHtml(b.author)} • ${escapeHtml(b.category)} • ${(Number(b.price)).toLocaleString('ru-RU')} ₸</div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn ghost" data-edit="${b.id}">Ред.</button>
+          <button class="btn" data-toggle="${b.id}">${b.available ? 'Снять' : 'В наличии'}</button>
+          <button class="btn" data-delete="${b.id}" style="background:#c53030">Удалить</button>
+        </div>
+      </div>
+    `).join('');
+    // прикреплять
+    adminList.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = e => openEditModal(e.currentTarget.dataset.edit));
+    adminList.querySelectorAll('[data-toggle]').forEach(btn => btn.onclick = e => {
+      const idd = e.currentTarget.dataset.toggle; const b = books.find(x=>x.id===idd); if(!b) return;
+      b.available = !b.available; save(K_BOOKS, books); render();
+    });
+    adminList.querySelectorAll('[data-delete]').forEach(btn => btn.onclick = e => {
+      const idd = e.currentTarget.dataset.delete;
+      if(!confirm('Удалить книгу?')) return;
+      books = books.filter(x=>x.id!==idd); save(K_BOOKS, books); render();
+    });
+  }
+
+  function openEditModal(bookId){
+    const b = books.find(x=>x.id===bookId); if(!b) return;
+    showSmallModal(`
+      <h3>Редактирование — ${escapeHtml(b.title)}</h3>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <input id="e_title" value="${escapeHtml(b.title)}" />
+        <input id="e_author" value="${escapeHtml(b.author)}" />
+        <input id="e_year" type="number" value="${escapeHtml(String(b.year||''))}" />
+        <input id="e_cat" value="${escapeHtml(b.category||'')}" />
+        <input id="e_price" type="number" value="${escapeHtml(String(b.price||0))}" />
+        <textarea id="e_desc" style="min-height:80px">${escapeHtml(b.desc||'')}</textarea>
+        <div style="display:flex;gap:8px">
+          <button id="saveEdit" class="btn">Сохранить</button>
+          <button id="cancelEdit" class="btn ghost">Отмена</button>
+        </div>
+      </div>
+    `);
+    document.getElementById('cancelEdit').onclick = closeSmallModal;
+    document.getElementById('saveEdit').onclick = () => {
+      b.title = document.getElementById('e_title').value.trim();
+      b.author = document.getElementById('e_author').value.trim();
+      b.year = Number(document.getElementById('e_year').value) || null;
+      b.category = document.getElementById('e_cat').value.trim() || 'Без категории';
+      let pr = Math.round(Number(document.getElementById('e_price').value) || 1500);
+      if(pr < 1500) pr = 1500; if(pr > 4500) pr = 4500; pr = Math.round(pr/10)*10;
+      b.price = pr;
+      b.desc = document.getElementById('e_desc').value.trim();
+      save(K_BOOKS, books);
+      closeSmallModal();
+      render();
+    };
+  }
+
+  // небольшие модальные помощники 
+  function showSmallModal(html){ smallModalContent.innerHTML = html; smallModal.classList.add('show'); smallModal.style.display='flex'; }
+  function closeSmallModal(){ smallModal.classList.remove('show'); smallModal.style.display='none'; smallModalContent.innerHTML=''; }
+
+  
+  searchInput.addEventListener('input', render);
+  categoryFilter.addEventListener('change', render);
+  sortBy.addEventListener('change', render);
+  clearBtn.addEventListener('click', ()=>{ searchInput.value=''; categoryFilter.value=''; sortBy.value=''; render(); });
+
+  // первоначальный рендеринг
+  render();
+
+  // выставить отладку / сброс
+  window.resetDemo = ()=>{ localStorage.removeItem(K_BOOKS); localStorage.removeItem(K_ORDERS); localStorage.removeItem(K_REMS); location.reload(); };
+  window._books = books; window._orders = orders; window._rems = rems;
+
+ 
+  window.addEventListener('beforeunload', commit);
+
+})();
+</script>
+</body>
+</html>
